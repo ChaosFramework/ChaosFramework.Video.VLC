@@ -1,1 +1,1 @@
-# ChaosFramework.Video.Vlc
+# ChaosFramework.Video.VLC
