@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="14.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <!-- Eliminates files deployed by VideoLAN.LibVLC.Windows that aren't necessary for plain video playback. -->
+    <PostBuildEvent>
+      <!-- preserve previously registered PostBuildEvent -->
+      $(PostBuildEvent)
+
+      SET vlcdirs=""
+
+      <!-- Cleanup libvlc -->
+      SET vlcdirs=%vlcdirs%;"$(TargetDir)libvlc\win-$(PlatformName)\hrtfs"
+      SET vlcdirs=%vlcdirs%;"$(TargetDir)libvlc\win-$(PlatformName)\locale"
+      SET vlcdirs=%vlcdirs%;"$(TargetDir)libvlc\win-$(PlatformName)\lua"
+
+      <!-- Cleanup libvlc plugins -->
+      SET vlcdirs=%vlcdirs%;"$(TargetDir)libvlc\win-$(PlatformName)\plugins\access_output"
+      SET vlcdirs=%vlcdirs%;"$(TargetDir)libvlc\win-$(PlatformName)\plugins\audio_filter"
+      SET vlcdirs=%vlcdirs%;"$(TargetDir)libvlc\win-$(PlatformName)\plugins\audio_mixer"
+      SET vlcdirs=%vlcdirs%;"$(TargetDir)libvlc\win-$(PlatformName)\plugins\control"
+      SET vlcdirs=%vlcdirs%;"$(TargetDir)libvlc\win-$(PlatformName)\plugins\d3d9"
+      SET vlcdirs=%vlcdirs%;"$(TargetDir)libvlc\win-$(PlatformName)\plugins\d3d11"
+      SET vlcdirs=%vlcdirs%;"$(TargetDir)libvlc\win-$(PlatformName)\plugins\gui"
+      SET vlcdirs=%vlcdirs%;"$(TargetDir)libvlc\win-$(PlatformName)\plugins\keystore"
+      SET vlcdirs=%vlcdirs%;"$(TargetDir)libvlc\win-$(PlatformName)\plugins\logger"
+      SET vlcdirs=%vlcdirs%;"$(TargetDir)libvlc\win-$(PlatformName)\plugins\lua"
+      SET vlcdirs=%vlcdirs%;"$(TargetDir)libvlc\win-$(PlatformName)\plugins\meta_engine"
+      SET vlcdirs=%vlcdirs%;"$(TargetDir)libvlc\win-$(PlatformName)\plugins\misc"
+      SET vlcdirs=%vlcdirs%;"$(TargetDir)libvlc\win-$(PlatformName)\plugins\mux"
+      SET vlcdirs=%vlcdirs%;"$(TargetDir)libvlc\win-$(PlatformName)\plugins\packetizer"
+      SET vlcdirs=%vlcdirs%;"$(TargetDir)libvlc\win-$(PlatformName)\plugins\services_discovery"
+      SET vlcdirs=%vlcdirs%;"$(TargetDir)libvlc\win-$(PlatformName)\plugins\spu"
+      SET vlcdirs=%vlcdirs%;"$(TargetDir)libvlc\win-$(PlatformName)\plugins\stream_extractor"
+      SET vlcdirs=%vlcdirs%;"$(TargetDir)libvlc\win-$(PlatformName)\plugins\stream_filter"
+      SET vlcdirs=%vlcdirs%;"$(TargetDir)libvlc\win-$(PlatformName)\plugins\stream_out"
+      SET vlcdirs=%vlcdirs%;"$(TargetDir)libvlc\win-$(PlatformName)\plugins\text_renderer"
+      SET vlcdirs=%vlcdirs%;"$(TargetDir)libvlc\win-$(PlatformName)\plugins\video_filter"
+      SET vlcdirs=%vlcdirs%;"$(TargetDir)libvlc\win-$(PlatformName)\plugins\video_splitter"
+      SET vlcdirs=%vlcdirs%;"$(TargetDir)libvlc\win-$(PlatformName)\plugins\visualization"
+
+      FOR %%d IN (%vlcdirs%) DO (
+        IF EXIST %%d (
+          ECHO Removing %%d
+          RMDIR %%d /s /q
+        )
+      )
+    </PostBuildEvent>
+  </PropertyGroup>
+</Project>
