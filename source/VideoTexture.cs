@@ -2,6 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.Threading;
 using ChaosFramework.Core;
+using ChaosFramework.Graphics.Imaging;
 using ChaosFramework.Graphics.OpenGl;
 using ChaosFramework.Graphics.OpenGl.AssetContainers;
 using LibVLCSharp.Shared;
@@ -40,9 +41,17 @@ namespace ChaosFramework.Video
                     VLC_BINARY_NAME,
                     assembly,
                     searchPath,
-                    out IntPtr handle
+                    out IntPtr vlcHandle
                     ))
-                    return handle;
+                    return vlcHandle;
+
+                if (libraryName == "libX11" && NativeLibrary.TryLoad(
+                    "libX11.so.6",
+                    assembly,
+                    searchPath,
+                    out IntPtr x11Handle
+                    ))
+                    return x11Handle;
 
                 System.Console.WriteLine($"{nameof(ResolveLibVlc)} did not resolve " + libraryName);
                 return IntPtr.Zero;
@@ -51,8 +60,20 @@ namespace ChaosFramework.Video
             NativeLibrary.SetDllImportResolver(typeof(LibVLC).Assembly, ResolveLibVlc);
 #endif
 
-            LibVLCSharp.Shared.Core.Initialize();
-            vlc = new LibVLC("--no-xlib", "--no-video-title-show");
+            try
+            {
+                // TODO: figure out a way for offscreen video playback without libX11
+                LibVLCSharp.Shared.Core.Initialize();
+                vlc = new LibVLC("--no-xlib", "--no-video-title-show");
+            }
+            catch(Exception ex)
+            {
+                System.Console.WriteLine($"""
+                    Failed to initialize VLC core:
+                        {ex.Message}
+                        Video playback will be disabled.
+                    """);
+            }
         }
 
         [DllImport(VLC_BINARY_NAME, CallingConvention = CallingConvention.Cdecl, EntryPoint = "libvlc_video_set_callbacks")]
@@ -148,9 +169,12 @@ namespace ChaosFramework.Video
             this.mute = mute;
             this.loop = loop;
 
-            videoBuffer = Marshal.AllocHGlobal(videoBufferLength = (int)(width * height * 4));
-            GL.GenBuffers(2, pixelBuffers);
-            Graphics.OpenGl.Graphics.ThrowErrors();
+            if (vlc != null)
+            {
+                videoBuffer = Marshal.AllocHGlobal(videoBufferLength = (int)(width * height * 4));
+                GL.GenBuffers(2, pixelBuffers);
+                Graphics.OpenGl.Graphics.ThrowErrors();
+            }
         }
 
         /// <param name="source"> The <see cref="VideoTexture"/> becomes owner of the stream and disposes it on destruction. </param>
@@ -184,25 +208,39 @@ namespace ChaosFramework.Video
             this.loop = loop;
             source = srcFile;
             Build();
-            GL.GenBuffers(2, pixelBuffers);
-            Graphics.OpenGl.Graphics.ThrowErrors();
-            videoBuffer = Marshal.AllocHGlobal(videoBufferLength = (int)(texWidth * texHeight * 4));
+
+            if (vlc != null)
+            {
+                GL.GenBuffers(2, pixelBuffers);
+                Graphics.OpenGl.Graphics.ThrowErrors();
+                videoBuffer = Marshal.AllocHGlobal(videoBufferLength = (int)(texWidth * texHeight * 4));
+            }
         }
 
         void RefreshTexture()
         {
             Texture CreateCanvas(TextureContainer.Key _, TextureContainer.CancellationToken __)
-                => new Texture(
-                    graphics.dispatcher,
-                    new Texture.Parameters(
-                        (int)texWidth,
-                        (int)texHeight,
-                        pixelType: PixelType.UnsignedByte,
-                        pixelFormat: PixelFormat.Bgra,
-                        internalFormat: PixelInternalFormat.Rgba,
-                        minFilter: TextureMinFilter.Linear
+                => vlc == null
+                    ? Texture.FromBitmap(
+                        graphics.dispatcher,
+                        // TODO: some sort of playback failure icon
+                        new Rgba8Image(
+                            texWidth,
+                            texHeight,
+                            new Rgba8(0x00, 0x00, 0x00, 0xFF)
+                            )
                         )
-                    );
+                    : new Texture(
+                        graphics.dispatcher,
+                        new Texture.Parameters(
+                            (int)texWidth,
+                            (int)texHeight,
+                            pixelType: PixelType.UnsignedByte,
+                            pixelFormat: PixelFormat.Bgra,
+                            internalFormat: PixelInternalFormat.Rgba,
+                            minFilter: TextureMinFilter.Linear
+                            )
+                        );
 
             static void DestroyCanvas(Texture tex)
                 => tex.Dispose();
@@ -215,6 +253,13 @@ namespace ChaosFramework.Video
 
         void Build()
         {
+            if (vlc == null)
+            {
+                // create fallback texture
+                RefreshTexture();
+                return;
+            }
+
             bool error = true;
             try
             {
@@ -279,6 +324,9 @@ namespace ChaosFramework.Video
 
         public unsafe void Update(bool forceWait = false)
         {
+            if (vlc == null)
+                return;
+
             if (forceWait)
                 Monitor.Enter(videoPlayer);
 
@@ -339,16 +387,19 @@ namespace ChaosFramework.Video
 
         protected override void DoDispose()
         {
-            LibVLCVideoSetCallbacks(videoPlayer.NativeReference, null, null, null, IntPtr.Zero);
+            if (vlc != null)
+            {
+                LibVLCVideoSetCallbacks(videoPlayer.NativeReference, null, null, null, IntPtr.Zero);
+                videoPlayer.Stop();
+                videoPlayer.Dispose();
+                media.Dispose();
+                Marshal.FreeHGlobal(videoBuffer);
+                GL.DeleteBuffers(2, pixelBuffers);
+                Graphics.OpenGl.Graphics.ThrowErrors();
+                ptrToObject.Remove(thisPtr);
+            }
             targetTexture.content?.Dispose();
-            videoPlayer.Stop();
-            videoPlayer.Dispose();
-            media.Dispose();
             source.Dispose();
-            Marshal.FreeHGlobal(videoBuffer);
-            GL.DeleteBuffers(2, pixelBuffers);
-            Graphics.OpenGl.Graphics.ThrowErrors();
-            ptrToObject.Remove(thisPtr);
             base.DoDispose();
         }
     }
