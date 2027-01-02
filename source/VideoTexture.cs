@@ -41,9 +41,17 @@ namespace ChaosFramework.Video
                     VLC_BINARY_NAME,
                     assembly,
                     searchPath,
-                    out IntPtr handle
+                    out IntPtr vlcHandle
                     ))
-                    return handle;
+                    return vlcHandle;
+
+                if (libraryName == "libX11" && NativeLibrary.TryLoad(
+                    "libX11.so.6",
+                    assembly,
+                    searchPath,
+                    out IntPtr x11Handle
+                    ))
+                    return x11Handle;
 
                 System.Console.WriteLine($"{nameof(ResolveLibVlc)} did not resolve " + libraryName);
                 return IntPtr.Zero;
